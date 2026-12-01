@@ -1,0 +1,96 @@
+# ============================================================================
+#  Striim upgrade tool - configuration
+#  Copy to /etc/striim-upgrade/upgrade.conf (found automatically) or keep it anywhere and pass -c FILE.
+#  The file defines commands run as root: keep it owned by root and not writable by others
+#  (chown root:root, chmod 600). The current directory is never searched.
+#  Every value shown is the built-in default; delete lines you do not change.
+#  Lines starting with # or ; are comments. Unknown keys are rejected (typo guard).
+# ============================================================================
+
+[general]
+# Version that MUST currently be installed (the tool refuses to upgrade anything else).
+old_version = 5.4.2
+# Optional: refuse any .deb whose version differs (e.g. 5.4.2.2). Blank = any newer version.
+expected_new_version =
+package_name = striim-node
+service_name = striim-node
+striim_user = striim
+striim_group = striim
+java_home = /usr/lib/jvm/java-17-openjdk-amd64
+# true = the operator must enter a change ticket number (recorded in the report)
+require_change_ticket = false
+
+[paths]
+striim_home = /opt/striim
+# Holds the backup, the downloaded .deb, logs, state and reports. Use a large, separate mount.
+data_dir = /data
+# Blank = <data_dir>/striim_bkp_<old_version without dots>, e.g. /data/striim_bkp_542
+backup_dir =
+# Blank = <data_dir>/striim_upgrade  (logs/, state/, reports/, artifacts/ are created below it)
+work_dir =
+# Files restored from the backup after the new package is installed (bare file names under <striim_home>/conf)
+conf_files = sks.p12, sksKey.pwd, startUp.properties
+
+[package]
+# Normally given on the command line (--deb-name / --deb-source / --sha256). Set here to pin them.
+deb_name =
+# http(s)://... or gs://bucket/path/file.deb
+deb_source =
+# sha256 of the .deb from the release notes (recommended)
+sha256 =
+# true = refuse to continue if no sha256 was provided
+require_sha256 = false
+# auto | wget | curl | gsutil   (auto: gsutil for gs://, else wget, else curl)
+download_tool = auto
+download_retries = 3
+download_timeout = 7200
+# The OLD package, used for a clean rollback. Blank = search <data_dir> for striim-node <old_version>.
+previous_deb =
+
+[mdr]
+# Metadata-repository backup, run from <striim_home>/bin on ONE VM only (--mdr-node)
+export_command = ./tools.sh -A export -F export.json -r postgres
+export_file = export.json
+# Run on every VM, as in the standard procedure. {striim_home} is expanded.
+upgrade_command = {striim_home}/bin/upgrade.sh -a forward
+# all = every VM runs it | mdr_node = only the VM started with --mdr-node
+upgrade_runs_on = all
+# Optional command that restores the MDR during rollback. Blank = the operator is asked to do it manually
+# (procedure agreed with Striim support) and must confirm.
+restore_command =
+# Output lines matching this regex make the upgrade.sh step fail
+error_patterns = \bERROR\b|\bSEVERE\b|\bFATAL\b|Exception
+command_timeout = 7200
+
+[service]
+# seconds to wait for 'systemctl stop' to take effect
+stop_timeout = 180
+start_settle_seconds = 10
+# the service must stay active this long after start
+stability_seconds = 30
+# TCP port that must be listening after start (0 = do not check)
+app_port = 9080
+# optional URL that must answer with HTTP < 400 after start
+health_url =
+health_timeout = 300
+# true = a failing port/URL check fails the step; false = it is only a warning
+health_check_strict = false
+
+[checks]
+# free space needed on data_dir = size of striim_home x factor (+ extra_space_gb if the .deb must be downloaded)
+min_free_factor = 1.2
+extra_space_gb = 2.0
+min_free_home_gb = 1.0
+# test that the download source is reachable during pre-flight
+source_reachability = true
+
+[behavior]
+# ask 'proceed to next step?' after every step (also --no-prompts)
+step_prompts = true
+# auto | always | never
+color = auto
+# keys in startUp.properties matching this regex are masked when displayed
+secret_key_pattern = pass|pwd|secret|key|token|credential
+
+[report]
+formats = txt, json, html
